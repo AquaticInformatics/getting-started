@@ -1,0 +1,83 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+	<TargetFramework>net10.0</TargetFramework>
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Examples\AirTemperature.csv" />
+    <None Remove="Examples\AirTemperature.toml" />
+    <None Remove="Examples\Aliases.csv" />
+    <None Remove="Examples\Aliases.toml" />
+    <None Remove="Examples\French.csv" />
+    <None Remove="Examples\French.toml" />
+    <None Remove="Examples\OttMFPro.csv" />
+    <None Remove="Examples\OttMFPro.toml" />
+    <None Remove="Examples\ReadingsWithDatumConversion.csv" />
+    <None Remove="Examples\ReadingsWithDatumConversion.toml" />
+    <None Remove="Examples\ReadingsWithGrades.csv" />
+    <None Remove="Examples\ReadingsWithGrades.toml" />
+    <None Remove="Examples\SeparateTimeAndDateColumns.csv" />
+    <None Remove="Examples\SeparateTimeAndDateColumns.toml" />
+    <None Remove="Examples\Spanish.csv" />
+    <None Remove="Examples\Spanish.toml" />
+    <None Remove="Examples\StageDischargeReadingsFormat.csv" />
+    <None Remove="Examples\StageDischargeReadingsFormat.toml" />
+    <None Remove="Examples\Survey123Example.csv" />
+    <None Remove="Examples\Survey123Example.toml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Examples\WellIntegrity.csv" />
+    <EmbeddedResource Include="Examples\WellIntegrity.toml" />
+    <EmbeddedResource Include="Examples\HydraulicTests.csv" />
+    <EmbeddedResource Include="Examples\HydraulicTests.toml" />
+    <EmbeddedResource Include="Examples\AirTemperatureWithExtendedAttributes.csv" />
+    <EmbeddedResource Include="Examples\AirTemperatureWithExtendedAttributes.toml" />
+    <EmbeddedResource Include="Examples\AirTemperature.csv" />
+    <EmbeddedResource Include="Examples\AirTemperature.toml" />
+    <EmbeddedResource Include="Examples\Aliases.csv" />
+    <EmbeddedResource Include="Examples\Aliases.toml" />
+    <EmbeddedResource Include="Examples\French.csv" />
+    <EmbeddedResource Include="Examples\French.toml" />
+    <EmbeddedResource Include="Examples\OttMFPro.csv" />
+    <EmbeddedResource Include="Examples\OttMFPro.toml" />
+    <EmbeddedResource Include="Examples\ReadingsWithDatumConversion.csv" />
+    <EmbeddedResource Include="Examples\ReadingsWithDatumConversion.toml" />
+    <EmbeddedResource Include="Examples\ReadingsWithGrades.csv" />
+    <EmbeddedResource Include="Examples\ReadingsWithGrades.toml" />
+    <EmbeddedResource Include="Examples\SeparateTimeAndDateColumns.csv" />
+    <EmbeddedResource Include="Examples\SeparateTimeAndDateColumns.toml" />
+    <EmbeddedResource Include="Examples\Spanish.csv" />
+    <EmbeddedResource Include="Examples\Spanish.toml" />
+    <EmbeddedResource Include="Examples\StageDischargeReadingsFormat.csv" />
+    <EmbeddedResource Include="Examples\StageDischargeReadingsFormat.toml" />
+    <EmbeddedResource Include="Examples\Survey123Example.csv" />
+    <EmbeddedResource Include="Examples\Survey123Example.toml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aquarius.FieldDataFramework" Version="26.3.3" />
+    <PackageReference Include="Blazored.LocalStorage" Version="4.2.0" />
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
+    <PackageReference Include="ExcelDataReader.DataSet" Version="3.9.0" />
+    <PackageReference Include="Fastenshtein" Version="1.0.12" />
+    <PackageReference Include="Humanizer" Version="2.14.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.0" />
+    <PackageReference Include="Nett" Version="0.15.0" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="TabularCsv">
+      <HintPath>PluginBinaries\TabularCsv-net10\TabularCsv.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>
