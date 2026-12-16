@@ -1,0 +1,51 @@
+name: BlazorTestDrive build
+
+on:
+  pull_request:
+    paths:
+      - 'src/BlazorTestDrive/**'
+  push:
+    branches: [master]
+    paths:
+      - 'src/BlazorTestDrive/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blazor-test-drive-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PROJECT_PATH: src/BlazorTestDrive/BlazorTestDrive.csproj
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  build:
+    name: Build and publish BlazorTestDrive
+    runs-on: windows-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore workloads
+        run: dotnet workload restore "${{ env.PROJECT_PATH }}"
+
+      - name: Restore packages
+        run: dotnet restore "${{ env.PROJECT_PATH }}"
+
+      - name: Build Release
+        run: dotnet build "${{ env.PROJECT_PATH }}" --configuration Release --no-restore
+
+      - name: Publish app
+        run: dotnet publish "${{ env.PROJECT_PATH }}" --configuration Release --no-restore --output "${{ runner.temp }}/blazor-test-drive"

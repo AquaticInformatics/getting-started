@@ -1,0 +1,451 @@
+﻿@page "/"
+@inject NavigationManager NavigationManager
+@inject Blazored.LocalStorage.ISyncLocalStorageService LocalStorage
+
+@using System.Text
+@using System.IO
+@using System.Text.RegularExpressions
+@using Microsoft.AspNetCore.WebUtilities
+@using TabularCsv
+@using Parser = BlazorTestDrive.Parser
+
+<h1>Let's test drive your tabular field data!</h1>
+
+<table style="width: 100%;">
+    <colgroup>
+        <col style="width: 10%;" />
+        <col style="width: 80%;" />
+    </colgroup>
+    <tbody>
+        <tr>
+            <td>Pick an example:</td>
+            <td>
+                <div>
+                    <label for="example">Examples</label>
+                    <select id="example" @bind="@SelectedExampleId">
+                        @foreach (var example in Examples)
+                        {
+                            <option value="@example.Id">@example.Name</option>
+                        }
+                    </select>
+                </div>
+                <div>@((MarkupString) DescriptionHtml)</div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                Your config:
+                <br />
+                <br />
+                <InputFile id="configFile" OnChange="OnConfigFileSelected" />
+            </td>
+            <td>
+                <textarea rows="8" cols="100" wrap="off" style="font-family: monospace;" @bind="Config"></textarea>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                Your CSV:
+                <br />
+                <br />
+                <InputFile id="csvFile" OnChange="OnCsvFileSelected" />
+                <div>
+                    <label for="encoding">Encoding:</label>
+                    <select id="encoding" @bind="@SelectedEncodingName">
+                        @foreach (var encoding in Encodings)
+                        {
+                            <option value="@encoding.Name" selected="@(encoding.Name.Equals(SelectedEncodingName) || string.IsNullOrEmpty(SelectedEncodingName) && encoding.Name.Equals("utf-8"))">@encoding.Name</option>
+                        }
+                    </select>
+                </div>
+            </td>
+            <td>
+                <textarea rows="4" cols="100" wrap="off" style="font-family: monospace;" @bind="Csv"></textarea>
+            </td>
+        </tr>
+        <tr>
+            <td></td>
+            <td>
+                <input id="Button1" type="button" value="Try it!" @onclick="Parse" />&nbsp;&nbsp;
+                <label for="location">Optional Location:</label>
+                <input id="location" type="text" @bind="Location" />
+                <label for="timezone">Timezone</label>
+                <select id="timezone" @bind="TimeZone">
+                    @foreach (var timeZone in TimeZones)
+                    {
+                        <option value="@timeZone" selected="@string.IsNullOrWhiteSpace(timeZone)">@timeZone</option>
+                    }
+                </select>
+            </td>
+        </tr>
+        <tr>
+            <td>Details:<br /><span>@Results?.ResultTime</span></td>
+            <td><textarea rows="3" cols="100" wrap="off" @bind="Details" readonly></textarea></td>
+        </tr>
+    </tbody>
+</table>
+
+@* Render each visit as a collapsible VisitPanel component *@
+@if (Results != null)
+{
+    <h3>@($"{nameof(Results.Visits)} ({Results.Visits.Count})")</h3>
+    @foreach (var visit in Results.Visits.Where(v => v != null))
+    {
+        <BlazorTestDrive.Components.VisitPanel Visit="visit" />
+    }
+}
+
+@code
+{
+    private List<string> TimeZones { get; } = BlazorTestDrive.TimeZones.AllTimeZones;
+
+    private List<Example> Examples { get; } = BlazorTestDrive.Examples.AllExamples;
+
+    private List<EncodingInfo> Encodings { get; } = BlazorTestDrive.Encodings.AllEncodings;
+
+    private string Config { get; set; }
+
+    private string _csvContent;
+
+    private string Csv
+    {
+        get => _csvContent;
+        set => SetCsvUtf8Content(value);
+    }
+    private byte[] CsvBytes { get; set; }
+
+    private void SetCsvUtf8Content(string csv)
+    {
+        SetCsvContentAsync(Encoding.UTF8.GetBytes(csv), Encoding.UTF8).Wait();
+    }
+
+    private async Task SetCsvContentAsync(byte[] bytes, Encoding encoding)
+    {
+        CsvBytes = bytes;
+        _csvContent = await LoadBytesAsTextAsync(CsvBytes, encoding);
+    }
+
+    private string Details { get; set; }
+    private string Location { get; set; }
+    private string TimeZone { get; set; }
+
+    private Results Results { get; set; }
+
+    private IBrowserFile ConfigFile { get; set; }
+    private IBrowserFile CsvFile { get; set; }
+
+    private async Task OnConfigFileSelected(InputFileChangeEventArgs eventArgs)
+    {
+        ConfigFile = eventArgs.GetMultipleFiles().FirstOrDefault();
+
+        await LoadConfigFile();
+    }
+
+    private async Task OnCsvFileSelected(InputFileChangeEventArgs eventArgs)
+    {
+        CsvFile = eventArgs.GetMultipleFiles().FirstOrDefault();
+
+        await LoadCsvFile();
+    }
+
+    private async Task LoadConfigFile()
+    {
+        var file = ConfigFile;
+        ConfigFile = null;
+
+        Config = await LoadFileAsText(file);
+    }
+
+    private async Task LoadCsvFile()
+    {
+        var file = CsvFile;
+        CsvFile = null;
+
+        var encoding = SelectedEncoding;
+        var fileBytes = await LoadFileAsBytesAsync(file);
+
+        if (TryLoadSingleSheet(fileBytes, out var csvBytes) && csvBytes != null)
+        {
+            encoding = Encoding.UTF8;
+            fileBytes = csvBytes;
+        }
+
+        await SetCsvContentAsync(fileBytes, encoding);
+
+        UpdateEncodingInfo(encoding);
+    }
+
+    private bool TryLoadSingleSheet(byte[] fileBytes, out byte[]? csvBytes)
+    {
+        csvBytes = null;
+
+        if (string.IsNullOrWhiteSpace(Config))
+            return false;
+
+        return new ExcelParser()
+            .TryLoadSingleSheet(CreatePartialExcelConfiguration(), fileBytes, out csvBytes);
+    }
+
+    private Configuration CreatePartialExcelConfiguration()
+    {
+        string? sheetName = null;
+        int? sheetNumber = null;
+
+        var match = SheetNameRegex.Match(Config);
+
+        if (match.Success)
+            sheetName = match.Groups["name"].Value;
+
+        match = SheetNumberRegex.Match(Config);
+
+        if (match.Success && int.TryParse(match.Groups["number"].Value, out var number))
+            sheetNumber = number;
+
+        return new Configuration
+        {
+            SheetName = sheetName,
+            SheetNumber = sheetNumber,
+        };
+    }
+
+    private static readonly Regex SheetNameRegex = new Regex(@"^\s*SheetName\s*=\s*((""(?<name>[^""]+)"")|('(?<name>[^']+)'))", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+    private static readonly Regex SheetNumberRegex = new Regex(@"^\s*SheetNumber\s*=\s*(?<number>\d+)\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+
+    private void UpdateEncodingInfo(Encoding encoding)
+    {
+        Details = $"{CsvBytes.Length} bytes encoded as {Csv.Length} characters with EncodingName='{encoding.EncodingName}'.";
+    }
+
+    private Encoding SelectedEncoding => Encodings
+        .FirstOrDefault(e => e.Name == SelectedEncodingName)
+        ?.GetEncoding() ?? Encoding.UTF8;
+
+    private async Task<byte[]> LoadFileAsBytesAsync(IBrowserFile file)
+    {
+        using (var writeSteam = new MemoryStream())
+        {
+            using (var readStream = file.OpenReadStream(10_000_000))
+            {
+                await readStream.CopyToAsync(writeSteam);
+            }
+
+            return writeSteam.GetBuffer();
+        }
+    }
+
+    private async Task<string> LoadFileAsText(IBrowserFile file, EncodingInfo encodingInfo = null)
+    {
+        return await LoadBytesAsTextAsync(await LoadFileAsBytesAsync(file), encodingInfo);
+    }
+
+    private async Task<string> LoadBytesAsTextAsync(byte[] bytes, EncodingInfo encodingInfo = null)
+    {
+        return await LoadBytesAsTextAsync(bytes, encodingInfo?.GetEncoding() ?? Encoding.UTF8);
+    }
+
+    private async Task<string> LoadBytesAsTextAsync(byte[] bytes, Encoding encoding)
+    {
+        using (var stream = new MemoryStream(bytes))
+        using (var reader = new StreamReader(stream, encoding, true))
+        {
+            return await reader.ReadToEndAsync();
+        }
+    }
+
+    private string _selectedExampleId;
+
+    private string SelectedExampleId
+    {
+        get => _selectedExampleId;
+        set
+        {
+            _selectedExampleId = value;
+
+            var example = FindExampleById(_selectedExampleId);
+
+            if (example != null)
+            {
+                Config = example.ConfigText.Trim();
+                SetCsvUtf8Content(example.CsvText.Trim());
+                SelectedEncodingName = "utf-8";
+
+                Location = string.IsNullOrWhiteSpace(example.DefaultLocation)
+                    ? string.Empty
+                    : example.DefaultLocation;
+
+                TimeZone = string.IsNullOrWhiteSpace(example.DefaultTimeZone)
+                    ? string.Empty
+                    : example.DefaultTimeZone;
+
+                SetExampleIdInUrl(example.Id);
+            }
+        }
+    }
+
+    private string _selectedEncodingName;
+
+    private string SelectedEncodingName
+    {
+        get => _selectedEncodingName;
+        set
+        {
+            _selectedEncodingName = value;
+
+            var encoding = SelectedEncoding;
+            SetCsvContentAsync(CsvBytes, encoding).Wait();
+
+            UpdateEncodingInfo(encoding);
+        }
+    }
+
+    private string DescriptionHtml => FindExampleById(_selectedExampleId)?.Description?.Trim();
+
+    private Example FindExampleById(string id)
+    {
+        return Examples
+            .FirstOrDefault(e => e.Id.Equals(id, StringComparison.InvariantCultureIgnoreCase));
+    }
+
+    private const string QueryParameterName = "example";
+
+    private string GetExampleIdFromUrl()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var parameters = QueryHelpers.ParseQuery(uri.Query);
+
+        return parameters.TryGetValue(QueryParameterName, out var values)
+            ? values.LastOrDefault()
+            : null;
+    }
+
+    private void SetExampleIdInUrl(string exampleId)
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var parameters = QueryHelpers.ParseQuery(uri.Query);
+
+        if (string.IsNullOrWhiteSpace(exampleId))
+        {
+            parameters.Remove(QueryParameterName);
+        }
+        else
+        {
+            if (parameters.TryGetValue(QueryParameterName, out var values) && exampleId == values.LastOrDefault())
+                return;
+
+            parameters[QueryParameterName] = exampleId;
+        }
+
+        var newUri = uri.GetComponents(UriComponents.Scheme | UriComponents.Host | UriComponents.Port | UriComponents.Path, UriFormat.UriEscaped);
+        foreach (var parameter in parameters)
+        {
+            foreach (var value in parameter.Value)
+            {
+                newUri = QueryHelpers.AddQueryString(newUri, parameter.Key, value);
+            }
+        }
+
+        NavigationManager.NavigateTo(newUri);
+    }
+
+    protected override void OnInitialized()
+    {
+        LoadState();
+
+        var exampleId = GetExampleIdFromUrl();
+
+        if (!string.IsNullOrWhiteSpace(exampleId))
+        {
+            var example = FindExampleById(exampleId);
+
+            if (example != null && example.Id != SelectedExampleId)
+            {
+                SelectedExampleId = example.Id;
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(Csv) && string.IsNullOrWhiteSpace(Config))
+        {
+            SelectedExampleId = BlazorTestDrive.Examples.AllExamples.First().Id;
+        }
+        else
+        {
+            SelectedExampleId = string.Empty;
+        }
+
+        base.OnInitialized();
+    }
+
+    private void SaveState()
+    {
+        var persistedState = new PersistedState
+        {
+            Config = Config,
+            Csv = Csv,
+            Location = Location,
+            Timezone = TimeZone
+        };
+
+        try
+        {
+            LocalStorage.SetItem(nameof(PersistedState), persistedState);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private void LoadState()
+    {
+        try
+        {
+            var persistedState = LocalStorage.GetItem<PersistedState>(nameof(PersistedState));
+            if (persistedState != null)
+            {
+                Location = persistedState.Location;
+                TimeZone = persistedState.Timezone;
+                Csv = persistedState.Csv;
+                CsvBytes = Encoding.UTF8.GetBytes(Csv);
+                Config = persistedState.Config;
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+    }
+
+    private void Parse(MouseEventArgs e)
+    {
+        var parser = new Parser();
+
+        try
+        {
+            Results = null;
+            Details = "";
+
+            var (details, results) = parser
+                .Parse(Config, CsvBytes, Location, TimeZone);
+
+            SaveState();
+
+            Details = details;
+            Results = results;
+        }
+        catch (Exception exception)
+        {
+            var context = "";
+            var stackTrace = exception.StackTrace;
+
+            while (exception != null)
+            {
+                parser.Logger.Error($"{context}{exception.Message}");
+
+                context = "(Inner): ";
+                exception = exception.InnerException;
+            }
+
+            parser.Logger.Error(stackTrace);
+
+            Details = parser.Logger.Builder.ToString();
+        }
+    }    
+}
