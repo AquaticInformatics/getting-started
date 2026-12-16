@@ -25,7 +25,7 @@ jobs:
   build:
     name: Build and publish BlazorTestDrive
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
 
     steps:
       - name: Check out repository
