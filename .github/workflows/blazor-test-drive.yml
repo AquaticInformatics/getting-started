@@ -1,4 +1,4 @@
-name: BlazorTestDrive build
+name: BlazorTestDrive build and deploy
 
 on:
   pull_request:
@@ -49,3 +49,46 @@ jobs:
 
       - name: Publish app
         run: dotnet publish "${{ env.PROJECT_PATH }}" --configuration Release --no-restore --output "${{ runner.temp }}/blazor-test-drive"
+
+      - name: Prepare Pages site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'blazor-test-drive/wwwroot'
+          if (-not (Test-Path (Join-Path $source 'index.html'))) {
+            throw 'Published app entry point is missing.'
+          }
+          $site = Join-Path $env:RUNNER_TEMP 'pages-site'
+          $destination = Join-Path $site 'tabular-test-driver'
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $destination -Recurse -Force
+          New-Item -ItemType File -Force -Path (Join-Path $site '.nojekyll') | Out-Null
+
+      - name: Upload Pages deployment artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages-site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}tabular-test-driver/
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy Pages site
+        id: deployment
+        uses: actions/deploy-pages@v4
