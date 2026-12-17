@@ -4,10 +4,12 @@ on:
   pull_request:
     paths:
       - 'src/BlazorTestDrive/**'
+      - '.github/workflows/blazor-test-drive.yml'
   push:
     branches: [master]
     paths:
       - 'src/BlazorTestDrive/**'
+      - '.github/workflows/blazor-test-drive.yml'
 
 permissions:
   contents: read
@@ -42,7 +44,7 @@ jobs:
         run: dotnet restore "${{ env.PROJECT_PATH }}"
 
       - name: Build and publish app
-        run: dotnet publish "${{ env.PROJECT_PATH }}" --configuration Release --no-restore --output "${{ runner.temp }}/blazor-test-drive"
+        run: dotnet publish "${{ env.PROJECT_PATH }}" --configuration Release --no-restore --output "${{ runner.temp }}/blazor-test-drive" -p:InformationalVersion=${{ github.run_number }}
 
       - name: Prepare Pages site
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
