@@ -1,5 +1,4 @@
 ﻿@inherits LayoutComponentBase
-@using System.Reflection
 
 <div class="page">
     <div class="sidebar">
@@ -10,13 +9,5 @@
         <article class="content px-4">
             @Body
         </article>
-        <footer class="px-4 py-3 text-muted small">
-            Build @BuildVersion
-        </footer>
     </main>
 </div>
-
-@code {
-    private static readonly string BuildVersion = typeof(MainLayout).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "local";
-}
