@@ -1,4 +1,4 @@
-﻿# BlazorTestDrive
+﻿# Tabular CSV Field Data Plugin Test Drive Web App
 
 The test drive page is a Blazor WebAssembly app which runs in the client browser and allows the user to try out various TOML configurations with their data files.
 
